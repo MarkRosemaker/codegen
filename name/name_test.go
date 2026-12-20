@@ -84,7 +84,10 @@ func TestField(t *testing.T) {
 		"user_id":  "UserID",
 		"pdf":      "PDF",
 		"_id":      "UnderscoreID",
-		"a.b":      "ADotB",
+		"a.b":      "AB", // a dot between letters only separates words
+		"url.path": "URLPath",
+		"v1.5":     "V1Dot5", // next to a digit, it says something
+		"total.":   "TotalDot",
 		"c++":      "CPlusPlus",
 		"C#":       "CSharp",
 		"4k":       "FourK",
@@ -110,12 +113,16 @@ func TestEnumConst(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"foo_bar": "ColorFooBar",
-		"PDF":     "ColorPDF",
-		"C#":      "ColorCSharp",
-		"1st":     "ColorOneSt",
-		"*":       "ColorU002A",
-		"a:b":     "ColorAb",
+		"foo_bar":         "ColorFooBar",
+		"PDF":             "ColorPDF",
+		"C#":              "ColorCSharp",
+		"1st":             "ColorOneSt",
+		"*":               "ColorU002A",
+		"a:b":             "ColorAb",
+		"bundle.progress": "ColorBundleProgress",
+		"vb.net":          "ColorVbNet",
+		"1.25":            "ColorOneDot25",
+		"ex-10.a":         "ColorEx10DotA",
 	} {
 		if got := name.EnumConst("Color", in); got != want {
 			t.Errorf("EnumConst(Color, %q) = %q, want %q", in, got, want)
