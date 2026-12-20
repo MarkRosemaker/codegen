@@ -48,7 +48,8 @@ the work in hand cannot go on without the fix.
 ## Committing
 
 - `make ready` passes before every commit. It regenerates what the
-  generators own; there is no Go code here to vet or test. It needs no network beyond the module cache, so it runs in a
+  generators own, fixes and formats what it can, then vets and runs the
+  tests. It needs no network beyond the module cache, so it runs in a
   sandbox. `make tools` installs what it shells out to, and the Makefile
   puts that directory on its own `PATH`, so you do not have to. In a fresh
   checkout, run `make tools` first: `make ready` stops at the first tool it
@@ -57,6 +58,12 @@ the work in hand cannot go on without the fix.
   output, not a failure: read them, and commit them with the work where they
   follow from it, or on their own where they are drift an earlier run left
   behind.
+- `make all` adds `govulncheck`, which reads the vulnerability database over
+  the network. Run it where you have one; say so where you do not.
+- A pull request runs `.github/workflows/test.yml`: golangci-lint, then the
+  tests with the race detector, and beside them `make verify`, which fails
+  on a generated file that is not what generating again writes. It is
+  generated whole, so a check of your own goes in a workflow beside it.
 - One commit per piece of work, not one per session.
 - Push each commit as soon as it is made.
 - Open the pull request yourself once there is something to review. Do not
@@ -105,6 +112,87 @@ generated. Your own rules go below that block, where they win — in a
 - Check a claim before writing it down: read the source, run the command.
 - Ask before making a decision that is the owner's — scope, or which of two
   designs. Do not ask about the process above; follow it.
+
+## Calling an API
+
+- Call an API through its library under
+  [go-api-libs](https://github.com/go-api-libs) where there is one. Where
+  there is none, or none good enough, consider starting one with
+  `devtool new`: it records real calls and generates the library from them,
+  with the `openapi-*` tools, as
+  [devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/new-api-library.md)
+  says.
+- Never hand-roll a call. Where the framework cannot do what is needed,
+  improve it, in the library or in the `openapi-*` tools, rather than
+  working around it here.
+- A library generated in debug mode has `WithDebugFile`: always create its
+  client with `NewClient(WithDebugFile("debug/<library>.json"))`, so a
+  response it cannot decode is recorded there, for the library to learn
+  from. No other option: no HTTP client of your own, no key passed in.
+- Credentials come from the environment variable the library reads, which
+  `NewClient`'s documentation names. `NewClient` fails without them, so
+  there is nothing to check here.
+- Production code takes the library's `*Client`, not an interface of your
+  own, so a test can hand it one.
+
+### When a call fails
+
+A library never retries or paces its calls: a call fails fast, and what to
+do about it is yours. Do not retry by default. Add a retry only where a
+failure has shown one is needed, such as a call the user waits on that the
+API turns away when busy, and keep it to what
+`github.com/go-api-libs/api` says of the error:
+
+- `api.NotSent(err)`: the request certainly never reached the API (the host
+  not found, the connection refused). Sending it again is safe, whatever it
+  does.
+- `api.RetryAfter(err)`: how long the API asked to wait, as with 429 Too
+  Many Requests or 503 Service Unavailable. Wait that long before trying
+  again, or give up if it is longer than the caller can wait.
+
+Any other failure may have come after the API acted, so retry it only where
+the call does the same however often it is sent. Bound every retry by the
+context's deadline, never by a loop of your own.
+
+```go
+if d, ok := api.RetryAfter(err); ok || api.NotSent(err) {
+	select {
+	case <-time.After(d): // zero when only NotSent holds
+		return c.ListTasks(ctx, params) // once: a second failure is the caller's
+	case <-ctx.Done():
+		return nil, err
+	}
+}
+```
+
+### Testing a call
+
+Test code that calls an API against the library's fake, never against the
+real API and never with a mock of the client. Every library generates one:
+the package `<library>test` beside its client. The test gets the library's
+real client, calling a server of the test's own, so what it sends and what
+it decodes are tested too. Each test has its own server, so tests run in
+parallel, and none passes an option or sets an environment variable.
+
+```go
+// fake answers the operations the test calls; any other answers 501.
+type fake struct{ notion.UnimplementedService }
+
+func (fake) PatchPage(_ context.Context, id notion.ID, _ *notion.PatchPageParams, body notion.PatchPage) (*notion.PageOrPartial, error) {
+	// as the API refuses: its status and its own error, which the client returns
+	return nil, &server.Reply{Code: http.StatusNotFound, Body: notion.Error{Status: 404, Code: notion.ErrorCodeObjectNotFound}}
+}
+
+func TestDeleteCard(t *testing.T) {
+	t.Parallel()
+
+	b := newBoard(notiontest.NewClient(t, fake{})) // the real client, calling the fake
+	// ...
+}
+```
+
+A fake keeps what the test checks, such as the bodies it was sent, in
+fields of its own. `server.Reply` is from `github.com/go-api-libs/api/server`.
 
 ## Reviews
 
