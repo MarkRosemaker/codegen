@@ -31,31 +31,70 @@ endif
 PATH_SEP := $(if $(findstring ;,$(PATH)),;,:)
 export PATH := $(TOOL_BIN)$(PATH_SEP)$(PATH)
 
-.PHONY: all ci ready tidy generate verify tools clean
+.PHONY: all ci ready lint vet vuln test test-race cover format fix tidy deps generate verify doc tools clean
 
-# Everything there is to check: there is no Go code here.
-all: ci
+# ci, plus the checks that need the network.
+all: ci vuln
 
 # ready, plus a stop on anything left unregenerated.
 ci: ready verify
 
-# After any change. Needs no network.
-ready: generate
+# After any code change. Needs no network beyond the module cache.
+ready: generate fix vet test-race
+
+lint:
+	golangci-lint run
+
+vet:
+	go vet ./...
+
+# Reads the vulnerability database, so it needs the network.
+vuln:
+	govulncheck ./...
+
+test:
+	go test ./...
+
+test-race:
+	go test -race ./...
+
+cover:
+	go test -coverpkg=./... -coverprofile=cover.out ./...
+	go tool cover -func=cover.out
+
+format:
+	golangci-lint fmt
+
+fix:
+	go fix ./...
+	golangci-lint run --fix
 
 tidy:
 	go mod tidy
 	go mod vendor
 
-# The files devtool owns.
+deps:
+	go get -u -t ./...
+	$(MAKE) tidy
+
+# Everything a tool writes: the files devtool owns, then the go:generate directives, some of which devtool writes.
 generate:
 	devtool update
+	go generate ./...
 
 # For a runner that did not just regenerate: it reports through git, so your own uncommitted edits look like drift.
 verify: generate
 	git diff --exit-code
 
-# devtool, which generate runs.
+# Serves this module's documentation on :8080, as pkg.go.dev will show it.
+doc:
+	pkgsite .
+
+# Installs what the targets above shell out to, into $(go env GOPATH)/bin.
 tools:
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+	go install golang.org/x/vuln/cmd/govulncheck@latest
+	go install golang.org/x/pkgsite/cmd/pkgsite@latest
 	go install github.com/MarkRosemaker/devtool@latest
 
 # A fragment adds its own with CLEAN_FILES += dist.
