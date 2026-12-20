@@ -33,44 +33,52 @@ func Compare(tb testing.TB, want, got afero.Fs, opts ...Option) {
 		opt(&cfg)
 	}
 
-	if err := afero.Walk(want, ".", func(path string, info fs.FileInfo, err error) error {
-		if err != nil || info.IsDir() || cfg.skip(path) {
-			return err
+	for _, path := range files(tb, want) {
+		if cfg.skip(path) {
+			continue
 		}
 
 		w, err := afero.ReadFile(want, path)
 		if err != nil {
-			return err
+			tb.Fatal(err)
 		}
 
 		g, err := afero.ReadFile(got, path)
 		if err != nil {
 			tb.Errorf("%s: not generated: %v", path, err)
-			return nil
+			continue
 		}
 
 		Bytes(tb, path, w, g)
-
-		return nil
-	}); err != nil {
-		tb.Fatal(err)
 	}
 
-	if err := afero.Walk(got, ".", func(path string, info fs.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return err
-		}
-
+	for _, path := range files(tb, got) {
 		if ok, err := afero.Exists(want, path); err != nil {
-			return err
+			tb.Fatal(err)
 		} else if !ok {
 			tb.Errorf("%s: generated, but not in the golden directory", path)
 		}
+	}
+}
 
-		return nil
+// files are the paths of the files of fsys, walked from ".", in lexical order. They are collected before any is
+// reported, so that a report names the test's line, not one of the walk's.
+func files(tb testing.TB, fsys afero.Fs) []string {
+	tb.Helper()
+
+	var paths []string
+
+	if err := afero.Walk(fsys, ".", func(path string, info fs.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			paths = append(paths, path)
+		}
+
+		return err
 	}); err != nil {
 		tb.Fatal(err)
 	}
+
+	return paths
 }
 
 // Bytes reports through tb where got, the generated content of the file path, first differs from want: the line, as
