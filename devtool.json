@@ -7,9 +7,10 @@
 		"identifiers",
 		"naming"
 	],
-	"coverage": 0,
-	"devtoolVersion": "v0.0.0-20261220022647-bfde78b7c3fa",
+	"coverage": 97.1,
+	"devtoolVersion": "v0.0.0-20261220025548-1e0ec6f7bbf9",
 	"kind": "library",
+	"private": true,
 	"tools": {
 		"golangci-lint": "v2.16.0",
 		"govulncheck": "v1.11.0",
