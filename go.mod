@@ -1,5 +1,5 @@
 module github.com/MarkRosemaker/codegen
 
-go 1.24.7
+go 1.27
 
 require github.com/ettle/strcase v0.2.0
