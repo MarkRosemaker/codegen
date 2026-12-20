@@ -1,5 +1,5 @@
 {
-	"description": "A toolkit for Go code generators: Go names from the names in a specification, and more to come, shared by openapi-codegen, asyncapi-codegen and other generators.",
+	"description": "Shared by Go code generators such as openapi-codegen and asyncapi-codegen: Go identifiers made from the names their input uses.",
 	"topics": [
 		"code-generation",
 		"codegen",
@@ -8,6 +8,7 @@
 		"naming"
 	],
 	"coverage": 0,
+	"devtoolVersion": "v0.0.0-20261220022647-bfde78b7c3fa",
 	"kind": "library",
 	"tools": {
 		"golangci-lint": "v2.16.0",
