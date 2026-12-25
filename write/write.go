@@ -89,9 +89,9 @@ func (w *Writer) Bytes(path string, content []byte, opts ...Option) error {
 }
 
 // JSON writes v, encoded by encoding/json/v2 with opts and indented by tabs, to path as [Writer.Bytes] does, without
-// formatting it again.
+// formatting it again. The members of a map are sorted, so that the same value is the same file.
 func (w *Writer) JSON(path string, v any, opts ...json.Options) error {
-	b, err := json.Marshal(v, append([]json.Options{jsontext.WithIndent("\t")}, opts...)...)
+	b, err := json.Marshal(v, append([]json.Options{jsontext.WithIndent("\t"), json.Deterministic(true)}, opts...)...)
 	if err != nil {
 		return fmt.Errorf("encoding %s: %w", path, err)
 	}
