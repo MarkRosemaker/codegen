@@ -3,9 +3,112 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/MarkRosemaker/codegen.svg)](https://pkg.go.dev/github.com/MarkRosemaker/codegen) ![Code Coverage](https://img.shields.io/badge/coverage-96%25-brightgreen) [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
+<h3 align="center">What every Go code generator needs, written once.</h3>
+
+`codegen` is a set of small Go packages for whoever writes a code generator. A generator reads its input, renders
+templates, and then meets the same problems as every other: names that are no Go identifiers, imports that depend on what
+the templates used, descriptions that are to become doc comments, files that should only change when their content does,
+and tests that compare what it wrote with what it should write.
+
+They were written twice, in [`openapi-codegen`](https://github.com/MarkRosemaker/openapi-codegen) and
+[`asyncapi-codegen`](https://github.com/MarkRosemaker/asyncapi-codegen), and had drifted apart. Both now take them from
+here, all but [what is left](docs/roadmap.md). Each package can be used alone.
+
+## Features
+
+- **`name`:** Go identifiers from the names the input uses. `user_id` is the field `UserID`, `4k` is `FourK`, `c++` is `CPlusPlus`, and the value `foo_bar` of the enum `Color` is the constant `ColorFooBar`.
+- **`source`:** gives a file the imports its code uses, from a table the generator keeps, and formats it with `gofumpt`. Nothing is guessed from what is installed, so the same templates make the same file on every machine.
+- **`comment`:** a Go doc comment from a description, without the indentation a docstring has, which would make the prose a code block.
+- **`write`:** writes the files, formatted by their kind, and only where they change, so an unchanged one keeps its modification time. It reports each file as new, changed or unchanged.
+- **`golden`:** for the generator's tests: compares a folder of generated files with a golden one, and reports the first line that differs in each.
+
+## Usage
+
+```sh
+go get github.com/MarkRosemaker/codegen
+```
+
+This generator makes an enum of a list of values:
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+
+	"github.com/MarkRosemaker/codegen/comment"
+	"github.com/MarkRosemaker/codegen/name"
+	"github.com/MarkRosemaker/codegen/source"
+	"github.com/MarkRosemaker/codegen/write"
+)
+
+func main() {
+	w := write.New(
+		// every package the generated code may use, by the name it uses it by
+		write.WithGo(source.Options{LangVersion: "go1.25", Imports: map[string]string{
+			"fmt":    "fmt",
+			"slices": "slices",
+		}}),
+		write.OnChanged(func(path string, created bool) { log.Printf("wrote %s", path) }),
+		write.OnUnchanged(func(path string) { log.Printf("%s is up to date", path) }),
+	)
+
+	if err := w.Bytes("language/language.gen.go",
+		enum("Language", "Language is what a program is written in.", "go", "c++", "F#", "vb.net")); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func enum(typ, description string, values ...string) []byte {
+	var b, all strings.Builder
+
+	fmt.Fprintf(&b, "package %s\n\n%s\ntype %s string\n\nconst (\n", strings.ToLower(typ), comment.Go(description), typ)
+
+	for _, v := range values {
+		constant := name.EnumConst(typ, v)
+		fmt.Fprintf(&b, "%s %s = %q\n", constant, typ, v)
+		fmt.Fprintf(&all, "%s, ", constant)
+	}
+
+	fmt.Fprintf(&b, ")\n\n// Valid reports whether l is one of them.\nfunc (l %s) Valid() bool { return slices.Contains([]%s{%s}, l) }\n",
+		typ, typ, strings.TrimSuffix(all.String(), ", "))
+
+	return []byte(b.String())
+}
+```
+
+It writes `language/language.gen.go`, with `slices` imported and `fmt` not, and says so. Run again, it leaves the file
+alone:
+
+```go
+package language
+
+import (
+	"slices"
+)
+
+// Language is what a program is written in.
+type Language string
+
+const (
+	LanguageGo        Language = "go"
+	LanguageCPlusPlus Language = "c++"
+	LanguageFSharp    Language = "F#"
+	LanguageVbNet     Language = "vb.net"
+)
+
+// Valid reports whether l is one of them.
+func (l Language) Valid() bool {
+	return slices.Contains([]Language{LanguageGo, LanguageCPlusPlus, LanguageFSharp, LanguageVbNet}, l)
+}
+```
+
 ## Additional Information
 
 - [**Go Reference**](https://pkg.go.dev/github.com/MarkRosemaker/codegen): API documentation.
+- [**Roadmap**](docs/roadmap.md): what is planned and not yet done.
 
 ## Contributing
 

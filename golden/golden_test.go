@@ -127,3 +127,22 @@ func TestWriteJSON(t *testing.T) {
 		t.Errorf("a value JSON cannot hold: reported %q", r.reports)
 	}
 }
+
+func TestWriteJSON_SortsMaps(t *testing.T) {
+	t.Parallel()
+
+	fs := afero.NewMemMapFs()
+
+	for range 20 {
+		golden.WriteJSON(t, fs, "ir.json", map[string]int{"d": 4, "b": 2, "a": 1, "c": 3})
+
+		b, err := afero.ReadFile(fs, "ir.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got, want := string(b), "{\n\t\"a\": 1,\n\t\"b\": 2,\n\t\"c\": 3,\n\t\"d\": 4\n}"; got != want {
+			t.Fatalf("holds %q, want %q", got, want)
+		}
+	}
+}

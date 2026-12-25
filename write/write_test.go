@@ -147,6 +147,27 @@ func TestJSON(t *testing.T) {
 	}
 }
 
+// encoding/json/v2 writes the members of a map in any order: sorted, the same map is the same file each time.
+func TestJSON_SortsMaps(t *testing.T) {
+	t.Parallel()
+
+	fs := afero.NewMemMapFs()
+
+	var rec recorded
+
+	w := newWriter(fs, &rec)
+
+	for range 20 {
+		if err := w.JSON("a.json", map[string]int{"d": 4, "b": 2, "a": 1, "c": 3}); err != nil {
+			t.Fatal(err)
+		}
+
+		if got, want := read(t, fs, "a.json"), "{\n\t\"a\": 1,\n\t\"b\": 2,\n\t\"c\": 3,\n\t\"d\": 4\n}\n"; got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+}
+
 // What a reader reads is written as it is, and reported as any other file is.
 func TestReader(t *testing.T) {
 	t.Parallel()

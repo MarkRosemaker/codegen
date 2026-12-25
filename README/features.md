@@ -1,0 +1,5 @@
+- **`name`:** Go identifiers from the names the input uses. `user_id` is the field `UserID`, `4k` is `FourK`, `c++` is `CPlusPlus`, and the value `foo_bar` of the enum `Color` is the constant `ColorFooBar`.
+- **`source`:** gives a file the imports its code uses, from a table the generator keeps, and formats it with `gofumpt`. Nothing is guessed from what is installed, so the same templates make the same file on every machine.
+- **`comment`:** a Go doc comment from a description, without the indentation a docstring has, which would make the prose a code block.
+- **`write`:** writes the files, formatted by their kind, and only where they change, so an unchanged one keeps its modification time. It reports each file as new, changed or unchanged.
+- **`golden`:** for the generator's tests: compares a folder of generated files with a golden one, and reports the first line that differs in each.

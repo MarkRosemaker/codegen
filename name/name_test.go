@@ -90,6 +90,7 @@ func TestField(t *testing.T) {
 		"total.":   "TotalDot",
 		"c++":      "CPlusPlus",
 		"C#":       "CSharp",
+		"F#":       "FSharp",
 		"4k":       "FourK",
 		"error":    "Err",
 		"*":        "U002A",
